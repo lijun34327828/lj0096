@@ -58,33 +58,37 @@ const StatsTable: React.FC<StatsTableProps> = ({ categoryStats, batchStats, cycl
       dataIndex: ['mom', 'momRate'],
       key: 'momRate',
       width: 120,
-      render: (rate: number) => {
-        const icon = rate >= 0 ? <RiseOutlined /> : <FallOutlined />;
+      render: (rate: number | undefined, record: any) => {
+        const safeRate = record?.mom?.momRate ?? 0;
+        const icon = safeRate >= 0 ? <RiseOutlined /> : <FallOutlined />;
         return (
-          <span style={{ color: getMomColor(rate), fontWeight: 500 }}>
-            {icon} {formatPercent(rate)}
+          <span style={{ color: getMomColor(safeRate), fontWeight: 500 }}>
+            {icon} {formatPercent(safeRate)}
           </span>
         );
       },
-      sorter: (a: any, b: any) => a.mom.momRate - b.mom.momRate
+      sorter: (a: any, b: any) => (a?.mom?.momRate ?? 0) - (b?.mom?.momRate ?? 0)
     },
     {
       title: '上周营收',
       dataIndex: ['mom', 'previousValue'],
       key: 'previousValue',
       width: 120,
-      render: (val: number) => formatMoney(val)
+      render: (val: number | undefined, record: any) => formatMoney(record?.mom?.previousValue ?? 0)
     },
     {
       title: '增减金额',
       dataIndex: ['mom', 'momValue'],
       key: 'momValue',
       width: 120,
-      render: (val: number) => (
-        <span style={{ color: getMomColor(val) }}>
-          {val >= 0 ? '+' : ''}{formatMoney(val)}
-        </span>
-      )
+      render: (val: number | undefined, record: any) => {
+        const safeVal = record?.mom?.momValue ?? 0;
+        return (
+          <span style={{ color: getMomColor(safeVal) }}>
+            {safeVal >= 0 ? '+' : ''}{formatMoney(safeVal)}
+          </span>
+        );
+      }
     },
     {
       title: '逾期扣费',

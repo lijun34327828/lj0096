@@ -1,3 +1,8 @@
+export type Granularity = 'day' | 'week' | 'month';
+export type DrillDownLevel = 'category' | 'arrivalBatch' | 'pickupCycle';
+export type WarningType = 'sales_decline' | 'overdue_fee_spike' | 'revenue_drop' | 'quantity_drop';
+export type WorkOrderStatus = 'pending' | 'processing' | 'resolved' | 'false_alarm';
+
 export interface OrderItem {
   orderId: string;
   orderDate: string;
@@ -28,6 +33,32 @@ export interface AggregatedStats extends AggregationKey {
   statDate: string;
 }
 
+export interface YoYMoMResult extends AggregationKey {
+  currentValue: number;
+  previousValue: number;
+  lastYearValue: number;
+  momRate: number;
+  momValue: number;
+  yoyRate: number;
+  yoyValue: number;
+  indicator: 'quantity' | 'revenue' | 'overdueFee';
+}
+
+export interface DrillDownNode extends AggregationKey {
+  level: DrillDownLevel;
+  key: string;
+  displayName: string;
+  totalQuantity: number;
+  totalRevenue: number;
+  totalOverdueFee: number;
+  orderCount: number;
+  revenueMom: YoYMoMResult | null;
+  quantityMom: YoYMoMResult | null;
+  overdueMom: YoYMoMResult | null;
+  children: DrillDownNode[] | null;
+  expanded: boolean;
+}
+
 export interface DailyStats extends AggregationKey {
   date: string;
   quantity: number;
@@ -43,13 +74,98 @@ export interface MomResult extends AggregationKey {
   indicator: 'quantity' | 'revenue' | 'overdueFee';
 }
 
+export interface ContributionBreakdown {
+  key: string;
+  displayName: string;
+  level: DrillDownLevel;
+  currentValue: number;
+  previousValue: number;
+  deltaValue: number;
+  contributionAmount: number;
+  contributionRatio: number;
+  isMainFactor: boolean;
+}
+
+export interface AttributionResult {
+  parentKey: string;
+  parentLevel: DrillDownLevel;
+  indicator: 'revenue' | 'quantity';
+  parentDelta: number;
+  parentCurrent: number;
+  parentPrevious: number;
+  totalContribution: number;
+  maxAbsError: number;
+  breakdowns: ContributionBreakdown[];
+}
+
+export interface HealthScoreConfig {
+  revenueMomWeight: number;
+  quantityMomWeight: number;
+  overdueRatioWeight: number;
+  warningCountWeight: number;
+  revenueMomTarget: number;
+  quantityMomTarget: number;
+  overdueRatioTarget: number;
+  warningCountTarget: number;
+}
+
+export interface HealthScoreDetail {
+  revenueMomScore: number;
+  quantityMomScore: number;
+  overdueRatioScore: number;
+  warningCountScore: number;
+  totalScore: number;
+  level: 'excellent' | 'good' | 'normal' | 'warning' | 'danger';
+  weights: HealthScoreConfig;
+  rawMetrics: {
+    revenueMom: number;
+    quantityMom: number;
+    overdueRatio: number;
+    warningCount: number;
+  };
+}
+
 export interface WarningRecord extends AggregationKey {
-  warningType: 'sales_decline' | 'overdue_fee_spike';
+  warningType: WarningType;
   warningLevel: 'yellow' | 'red';
   triggerDate: string;
   description: string;
   metricValue: number;
   threshold: number;
+  granularity: Granularity;
+  periodKey: string;
+}
+
+export interface WorkOrder {
+  workOrderId: string;
+  warningType: WarningType;
+  warningLevel: 'yellow' | 'red';
+  category: string;
+  arrivalBatch: string;
+  pickupCycle: string;
+  granularity: Granularity;
+  periodKey: string;
+  triggerDate: string;
+  description: string;
+  metricValue: number;
+  threshold: number;
+  status: WorkOrderStatus;
+  createdAt: string;
+  assignedTo?: string;
+  remark?: string;
+  processedAt?: string;
+  resolvedAt?: string;
+  processingDurationMinutes?: number;
+}
+
+export interface WorkOrderStats {
+  total: number;
+  pending: number;
+  processing: number;
+  resolved: number;
+  falseAlarm: number;
+  accuracyRate: number;
+  avgProcessingMinutes: number;
 }
 
 export interface FilterCondition {
@@ -59,6 +175,10 @@ export interface FilterCondition {
   startDate?: string;
   endDate?: string;
   groupBy?: ('category' | 'arrivalBatch' | 'pickupCycle')[];
+  granularity?: Granularity;
+  drillDownLevel?: DrillDownLevel;
+  parentKey?: string;
+  parentLevel?: DrillDownLevel;
 }
 
 export interface DashboardData {
@@ -68,11 +188,19 @@ export interface DashboardData {
     totalOverdueFee: number;
     revenueMom: number;
     quantityMom: number;
+    revenueYoY: number;
+    quantityYoY: number;
     orderCount: number;
   };
-  categoryStats: (AggregatedStats & { mom: MomResult })[];
-  batchStats: (AggregatedStats & { mom: MomResult })[];
-  cycleStats: (AggregatedStats & { mom: MomResult })[];
+  granularity: Granularity;
+  periodInfo: {
+    currentRange: { start: string; end: string };
+    previousRange: { start: string; end: string };
+    lastYearRange: { start: string; end: string };
+  };
+  drillDownTree: DrillDownNode[];
+  attribution?: AttributionResult;
+  healthScore: HealthScoreDetail;
   warnings: WarningRecord[];
   dailyTrend: DailyStats[];
   lastUpdated: string;
@@ -92,3 +220,5 @@ export interface VerificationResult {
   diffPercent: number;
   isMatch: boolean;
 }
+
+export type CacheStats = { hit: number; miss: number; evict: number; size: number };
